@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光线迷宫 · 光的反射 | 五年级科学课堂游戏</title>
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --wall: #3d3d5c;
+            --light: #ffe066;
+            --mirror: #c0d8f0;
+            --target: #4eff4e;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f0f1a 0%, #1a1a30 50%, #0d0d1f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+            padding: 10px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .game-container {
+            background: #1e1e35;
+            border-radius: 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 40px rgba(100, 100, 255, 0.1);
+            padding: 14px 16px 16px;
+            max-width: 700px;
+            width: 100%;
+            border: 2px solid #3a3a55;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .game-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffd966;
+            text-shadow: 0 0 15px rgba(255, 217, 102, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 2px;
+        }
+        .game-title .icon {
+            font-size: 1.8rem;
+            animation: bounce 1s ease infinite;
+        }
+        @keyframes bounce {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-6px);
+            }
+        }
+
+        .level-info {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .level-badge {
+            background: #2d5e3b;
+            color: #b8ffb8;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            border: 2px solid #4a8a5a;
+        }
+        .stars-display {
+            font-size: 1.3rem;
+            letter-spacing: 3px;
+        }
+        .stars-display .earned {
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
+        }
+        .stars-display .empty {
+            color: #555;
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            background: #15152a;
+            border-radius: 16px;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5), 0 8px 20px rgba(0, 0, 0, 0.4);
+            border: 3px solid #3a3a55;
+            overflow: hidden;
+            width: 100%;
+            max-width: 620px;
+            cursor: crosshair;
+            touch-action: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+        }
+
+        .game-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            align-items: center;
+            margin-top: 10px;
+            width: 100%;
+        }
+        .btn {
+            padding: 8px 14px;
+            border-radius: 25px;
+            border: 2px solid #555;
+            background: #2a2a40;
+            color: #ddd;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        .btn:hover {
+            background: #3a3a55;
+            border-color: #777;
+        }
+        .btn:active {
+            transform: scale(0.96);
+            background: #444;
+        }
+        .btn.active-tool {
+            background: #4a6fa5;
+            border-color: #6b9fd4;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(74, 111, 165, 0.5);
+        }
+        .btn.flashlight-btn.active-tool {
+            background: #d4a030;
+            border-color: #ffcc44;
+            color: #1a1a00;
+            box-shadow: 0 0 15px rgba(212, 160, 48, 0.6);
+        }
+        .btn.add-btn.active-tool {
+            background: #4a9a4a;
+            border-color: #6aff6a;
+            box-shadow: 0 0 15px rgba(74, 154, 74, 0.5);
+        }
+        .btn.remove-btn-hover.active-tool {
+            background: #aa3333;
+            border-color: #ff5555;
+            box-shadow: 0 0 15px rgba(170, 51, 51, 0.5);
+        }
+        .btn.rotate-mirror-btn.active-tool {
+            background: #7b5ea7;
+            border-color: #b89ae0;
+            box-shadow: 0 0 15px rgba(123, 94, 167, 0.5);
+        }
+        .btn.reset-btn {
+            background: #4a3a5a;
+            border-color: #7a5a8a;
+        }
+
+        .hint-text {
+            color: #aaa;
+            font-size: 0.78rem;
+            text-align: center;
+            margin-top: 6px;
+            letter-spacing: 0.5px;
+            line-height: 1.5;
+        }
+        .hint-text .highlight {
+            color: #ffd966;
+            font-weight: 600;
+        }
+
+        .status-row {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            margin-top: 4px;
+            font-size: 0.8rem;
+            color: #bbb;
+        }
+        .mirror-count {
+            color: #c0d8f0;
+            font-weight: 600;
+        }
+        .light-status {
+            font-weight: 600;
+        }
+        .light-status.hit {
+            color: #4eff4e;
+            animation: glowPulse 0.8s ease infinite;
+        }
+        .light-status.miss {
+            color: #ff6666;
+        }
+        @keyframes glowPulse {
+            0%,
+            100% {
+                text-shadow: 0 0 8px rgba(78, 255, 78, 0.5);
+            }
+            50% {
+                text-shadow: 0 0 20px rgba(78, 255, 78, 1);
+            }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .modal-box {
+            background: #1e1e35;
+            border-radius: 24px;
+            padding: 24px 28px;
+            text-align: center;
+            border: 3px solid #ffd966;
+            box-shadow: 0 0 40px rgba(255, 217, 102, 0.3);
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-box h2 {
+            color: #ffd966;
+            font-size: 1.6rem;
+            margin-bottom: 8px;
+        }
+        .modal-box p {
+            color: #ccc;
+            margin: 6px 0;
+            font-size: 0.95rem;
+        }
+        .modal-box .big-stars {
+            font-size: 2.5rem;
+            letter-spacing: 6px;
+        }
+
+        @media (max-width: 500px) {
+            .game-title {
+                font-size: 1.2rem;
+            }
+            .btn {
+                padding: 6px 10px;
+                font-size: 0.72rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div class="game-title">
+                <span class="icon">🔦</span>光线迷宫
+            </div>
+            <div class="level-info">
+                <span class="level-badge">🔬 光的反射挑战</span>
+                <span class="stars-display" id="starsDisplay">
+                    <span class="earned" id="star1">★</span><span class="earned" id="star2">★</span><span class="earned" id="star3">★</span>
+                </span>
+                <button class="btn reset-btn" id="btnReset" title="重新挑战">🔄 重置</button>
+            </div>
+        </div>
+
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas" width="580" height="580"></canvas>
+        </div>
+
+        <div class="status-row">
+            <span class="mirror-count" id="mirrorCountText">🪞 镜子：0/3</span>
+            <span class="light-status miss" id="lightStatusText">⚫ 光线未到达终点</span>
+            <span id="bounceCountText">↗ 反射次数：0</span>
+        </div>
+
+        <div class="game-controls">
+            <button class="btn flashlight-btn active-tool" id="btnRotateFlashlight">🔆 旋转手电筒</button>
+            <button class="btn add-btn" id="btnAddMirror">🪞 添加镜子</button>
+            <button class="btn rotate-mirror-btn" id="btnRotateMirror">🔄 旋转镜子</button>
+            <button class="btn remove-btn-hover" id="btnRemoveMirror">🗑️ 移除镜子</button>
+        </div>
+
+        <div class="hint-text" id="hintBar">
+            💡 <span class="highlight">拖动手电筒</span>调方向 · <span class="highlight">点击空白</span>添镜子 · <span class="highlight">拖动镜子</span>旋转 · 让光到达<span class="highlight">绿色终点</span>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="winModal" style="display:none;">
+        <div class="modal-box">
+            <h2>🎉 挑战成功！</h2>
+            <div class="big-stars" id="winStars">⭐⭐⭐</div>
+            <p id="winMessage">光线成功到达终点！</p>
+            <p style="color:#aaa;">反射次数：<span id="winBounces">0</span> 次</p>
+            <p style="color:#aaa;">使用镜子：<span id="winMirrors">0</span> 面</p>
+            <button class="btn add-btn" id="btnWinRetry" style="margin-top:12px;">🔄 再来一次</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+
+            const GRID_SIZE = 20;
+            const COLS = Math.floor(W / GRID_SIZE);
+            const ROWS = Math.floor(H / GRID_SIZE);
+
+            // 工具模式
+            let currentTool = 'rotateFlashlight'; // 'rotateFlashlight' | 'addMirror' | 'rotateMirror' | 'removeMirror'
+            let flashlightAngle = -40;
+            let mirrors = [];
+            let bounceCount = 0;
+            let lightReachedTarget = false;
+            let lightPath = [];
+            let lightEndPoint = null;
+            const MAX_MIRRORS = 3;
+            let bestStars = 0;
+
+            // 拖动状态
+            let dragging = false;
+            let dragTarget = null; // 'flashlight' | mirrorIndex
+            let dragStartAngle = 0;
+            let dragStartMouseAngle = 0;
+
+            // 关卡数据（只有一关）
+            const levelData = {
+                flashlight: { x: 2, y: 14 },
+                target: { x: 26, y: 14 },
+                walls: [
+                    { x1: 8, y1: 2, x2: 8, y2: 12 },
+                    { x1: 12, y1: 14, x2: 12, y2: 26 },
+                    { x1: 20, y1: 4, x2: 20, y2: 16 },
+                ],
+                maxMirrors: 3,
+            };
+
+            function getFlashlightPos() {
+                return {
+                    x: levelData.flashlight.x * GRID_SIZE + GRID_SIZE / 2,
+                    y: levelData.flashlight.y * GRID_SIZE + GRID_SIZE / 2,
+                };
+            }
+
+            function getTargetPos() {
+                return {
+                    x: levelData.target.x * GRID_SIZE + GRID_SIZE / 2,
+                    y: levelData.target.y * GRID_SIZE + GRID_SIZE / 2,
+                };
+            }
+
+            function getMirrorNormal(mirror) {
+                const rad = mirror.angle * Math.PI / 180;
+                return { x: Math.cos(rad), y: Math.sin(rad) };
+            }
+
+            function mirrorReflect(rayDir, mirrorNormal) {
+                const dot = rayDir.x * mirrorNormal.x + rayDir.y * mirrorNormal.y;
+                return {
+                    x: rayDir.x - 2 * dot * mirrorNormal.x,
+                    y: rayDir.y - 2 * dot * mirrorNormal.y,
+                };
+            }
+
+            // 线段相交检测
+            function lineIntersection(p1, p2, p3, p4) {
+                const d1x = p2.x - p1.x;
+                const d1y = p2.y - p1.y;
+                const d2x = p4.x - p3.x;
+                const d2y = p4.y - p3.y;
+                const cross = d1x * d2y - d1y * d2x;
+                if (Math.abs(cross) < 1e-8) return null;
+                const t = ((p3.x - p1.x) * d2y - (p3.y - p1.y) * d2x) / cross;
+                const u = ((p3.x - p1.x) * d1y - (p3.y - p1.y) * d1x) / cross;
+                if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+                    return { x: p1.x + t * d1x, y: p1.y + t * d1y, t, u };
+                }
+                return null;
+            }
+
+            function getMirrorEndpoints(mirror) {
+                const cx = mirror.x;
+                const cy = mirror.y;
+                const halfLen = 18;
+                const rad = mirror.angle * Math.PI / 180;
+                const dx = -Math.sin(rad) * halfLen;
+                const dy = Math.cos(rad) * halfLen;
+                return {
+                    p1: { x: cx - dx, y: cy - dy },
+                    p2: { x: cx + dx, y: cy + dy },
+                };
+            }
+
+            function simulateLight() {
+                lightPath = [];
+                lightEndPoint = null;
+                bounceCount = 0;
+                lightReachedTarget = false;
+
+                const fPos = getFlashlightPos();
+                const angleRad = flashlightAngle * Math.PI / 180;
+                let rayPos = { x: fPos.x, y: fPos.y };
+                let rayDir = { x: Math.cos(angleRad), y: Math.sin(angleRad) };
+                const targetPos = getTargetPos();
+                const TARGET_RADIUS = 12;
+                const MAX_STEPS = 600;
+                const STEP_SIZE = 2;
+                const MAX_BOUNCES = 8;
+                const usedMirrors = new Set();
+
+                lightPath.push({ x: rayPos.x, y: rayPos.y });
+
+                for (let step = 0; step < MAX_STEPS; step++) {
+                    const nextX = rayPos.x + rayDir.x * STEP_SIZE;
+                    const nextY = rayPos.y + rayDir.y * STEP_SIZE;
+
+                    if (nextX < 2 || nextX > W - 2 || nextY < 2 || nextY > H - 2) {
+                        lightEndPoint = { x: nextX, y: nextY, hit: false };
+                        break;
+                    }
+
+                    // 墙壁碰撞
+                    let hitWall = false;
+                    for (const wall of levelData.walls) {
+                        const wx1 = wall.x1 * GRID_SIZE;
+                        const wy1 = wall.y1 * GRID_SIZE;
+                        const wx2 = wall.x2 * GRID_SIZE;
+                        const wy2 = wall.y2 * GRID_SIZE;
+                        const intersection = lineIntersection(rayPos, { x: nextX, y: nextY }, { x: wx1, y: wy1 }, { x: wx2,
+                            y: wy2 });
+                        if (intersection && intersection.t < 1.1 && intersection.u > 0.01 && intersection.u < 0.99) {
+                            lightEndPoint = { x: intersection.x, y: intersection.y, hit: false };
+                            hitWall = true;
+                            break;
+                        }
+                    }
+                    if (hitWall) break;
+
+                    // 镜子碰撞
+                    let hitMirror = false;
+                    for (let i = 0; i < mirrors.length; i++) {
+                        if (usedMirrors.has(i)) continue;
+                        const ep = getMirrorEndpoints(mirrors[i]);
+                        const intersection = lineIntersection(rayPos, { x: nextX, y: nextY }, ep.p1, ep.p2);
+                        if (intersection && intersection.t < 1.05 && intersection.u > 0.02 && intersection.u < 0.98) {
+                            usedMirrors.add(i);
+                            bounceCount++;
+                            const hitX = intersection.x;
+                            const hitY = intersection.y;
+                            lightPath.push({ x: hitX, y: hitY, mirrorIndex: i });
+                            rayPos = { x: hitX, y: hitY };
+                            const normal = getMirrorNormal(mirrors[i]);
+                            rayDir = mirrorReflect(rayDir, normal);
+                            hitMirror = true;
+                            break;
+                        }
+                    }
+                    if (hitMirror) continue;
+
+                    // 终点检测
+                    const distToTarget = Math.hypot(nextX - targetPos.x, nextY - targetPos.y);
+                    if (distToTarget < TARGET_RADIUS) {
+                        lightPath.push({ x: targetPos.x, y: targetPos.y });
+                        lightReachedTarget = true;
+                        lightEndPoint = { x: targetPos.x, y: targetPos.y, hit: true };
+                        break;
+                    }
+
+                    rayPos = { x: nextX, y: nextY };
+                    if (step % 4 === 0) lightPath.push({ x: rayPos.x, y: rayPos.y });
+                }
+                if (lightPath.length > 0 && !lightReachedTarget && !lightEndPoint) {
+                    lightEndPoint = lightPath[lightPath.length - 1];
+                }
+            }
+
+            // 计算星星
+            function calculateStars() {
+                if (!lightReachedTarget) return 0;
+                let stars = 1;
+                if (mirrors.length <= 2) stars = 2;
+                if (bounceCount <= 2 && mirrors.length <= 1) stars = 3;
+                return stars;
+            }
+
+            // 绘制
+            function drawAll() {
+                ctx.clearRect(0, 0, W, H);
+
+                // 背景网格
+                ctx.fillStyle = '#1a1a30';
+                ctx.fillRect(0, 0, W, H);
+                ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+                ctx.lineWidth = 0.5;
+                for (let x = 0; x < W; x += GRID_SIZE) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, H);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < H; y += GRID_SIZE) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(W, y);
+                    ctx.stroke();
+                }
+
+                // 墙壁
+                ctx.strokeStyle = '#5a5a7a';
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                for (const wall of levelData.walls) {
+                    ctx.beginPath();
+                    ctx.moveTo(wall.x1 * GRID_SIZE, wall.y1 * GRID_SIZE);
+                    ctx.lineTo(wall.x2 * GRID_SIZE, wall.y2 * GRID_SIZE);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = '#8888aa';
+                ctx.lineWidth = 3;
+                for (const wall of levelData.walls) {
+                    ctx.beginPath();
+                    ctx.moveTo(wall.x1 * GRID_SIZE, wall.y1 * GRID_SIZE);
+                    ctx.lineTo(wall.x2 * GRID_SIZE, wall.y2 * GRID_SIZE);
+                    ctx.stroke();
+                }
+
+                // 光线路径
+                if (lightPath.length > 1) {
+                    for (let i = 1; i < lightPath.length; i++) {
+                        const alpha = 0.5 + 0.5 * (i / lightPath.length);
+                        ctx.strokeStyle = `rgba(255,220,80,${alpha})`;
+                        ctx.lineWidth = 3 + 2 * (1 - i / lightPath.length);
+                        ctx.beginPath();
+                        ctx.moveTo(lightPath[i - 1].x, lightPath[i - 1].y);
+                        ctx.lineTo(lightPath[i].x, lightPath[i].y);
+                        ctx.stroke();
+                    }
+                    // 光线光晕
+                    ctx.strokeStyle = 'rgba(255,240,150,0.3)';
+                    ctx.lineWidth = 8;
+                    ctx.beginPath();
+                    ctx.moveTo(lightPath[0].x, lightPath[0].y);
+                    for (let i = 1; i < lightPath.length; i++) {
+                        ctx.lineTo(lightPath[i].x, lightPath[i].y);
+                    }
+                    ctx.stroke();
+                }
+
+                // 终点
+                const targetPos = getTargetPos();
+                const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.005);
+                const tgGrad = ctx.createRadialGradient(targetPos.x, targetPos.y, 0, targetPos.x, targetPos.y, 16 + pulse * 6);
+                tgGrad.addColorStop(0, '#ffffff');
+                tgGrad.addColorStop(0.3, '#4eff4e');
+                tgGrad.addColorStop(1, 'rgba(78,255,78,0)');
+                ctx.fillStyle = tgGrad;
+                ctx.beginPath();
+                ctx.arc(targetPos.x, targetPos.y, 16 + pulse * 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#4eff4e';
+                ctx.beginPath();
+                ctx.arc(targetPos.x, targetPos.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 11px "PingFang SC"';
+                ctx.textAlign = 'center';
+                ctx.fillText('🏁终点', targetPos.x, targetPos.y - 18);
+                ctx.textAlign = 'start';
+
+                // 镜子
+                for (let i = 0; i < mirrors.length; i++) {
+                    const m = mirrors[i];
+                    const ep = getMirrorEndpoints(m);
+                    // 镜面光晕
+                    ctx.strokeStyle = 'rgba(180,210,240,0.4)';
+                    ctx.lineWidth = 8;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(ep.p1.x, ep.p1.y);
+                    ctx.lineTo(ep.p2.x, ep.p2.y);
+                    ctx.stroke();
+                    // 镜面主体
+                    ctx.strokeStyle = '#d0e8ff';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(ep.p1.x, ep.p1.y);
+                    ctx.lineTo(ep.p2.x, ep.p2.y);
+                    ctx.stroke();
+                    // 法线指示
+                    const normal = getMirrorNormal(m);
+                    const midX = m.x;
+                    const midY = m.y;
+                    ctx.setLineDash([3, 4]);
+                    ctx.strokeStyle = 'rgba(200,180,255,0.7)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(midX, midY);
+                    ctx.lineTo(midX + normal.x * 16, midY + normal.y * 16);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    // 镜面中心点
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(m.x, m.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 序号
+                    ctx.fillStyle = '#d0e8ff';
+                    ctx.font = 'bold 10px "PingFang SC"';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`镜${i+1}`, m.x, m.y - 16);
+                    ctx.textAlign = 'start';
+                }
+
+                // 手电筒
+                const fPos = getFlashlightPos();
+                ctx.save();
+                ctx.translate(fPos.x, fPos.y);
+                ctx.rotate(flashlightAngle * Math.PI / 180);
+                // 光晕
+                const flGrad = ctx.createRadialGradient(8, 0, 2, 8, 0, 18);
+                flGrad.addColorStop(0, '#ffffff');
+                flGrad.addColorStop(0.3, '#ffe066');
+                flGrad.addColorStop(1, 'rgba(255,200,50,0)');
+                ctx.fillStyle = flGrad;
+                ctx.beginPath();
+                ctx.arc(8, 0, 18, 0, Math.PI * 2);
+                ctx.fill();
+                // 手电筒主体
+                ctx.fillStyle = '#444';
+                ctx.fillRect(-6, -7, 20, 14);
+                ctx.fillStyle = '#666';
+                ctx.fillRect(10, -5, 8, 10);
+                ctx.fillStyle = '#ffcc44';
+                ctx.fillRect(16, -4, 5, 8);
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(19, 0, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                ctx.fillStyle = '#ffd966';
+                ctx.font = 'bold 11px "PingFang SC"';
+                ctx.textAlign = 'center';
+                ctx.fillText('🔦手电筒', fPos.x, fPos.y - 20);
+                ctx.textAlign = 'start';
+
+                // 击中效果
+                if (lightReachedTarget) {
+                    ctx.fillStyle = 'rgba(78,255,78,0.15)';
+                    ctx.beginPath();
+                    ctx.arc(targetPos.x, targetPos.y, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            function updateUI() {
+                document.getElementById('mirrorCountText').textContent = `🪞 镜子：${mirrors.length}/${MAX_MIRRORS}`;
+                document.getElementById('bounceCountText').textContent = `↗ 反射次数：${bounceCount}`;
+                const statusEl = document.getElementById('lightStatusText');
+                if (lightReachedTarget) {
+                    statusEl.textContent = '🟢 光线到达终点！';
+                    statusEl.className = 'light-status hit';
+                } else {
+                    statusEl.textContent = '⚫ 光线未到达终点';
+                    statusEl.className = 'light-status miss';
+                }
+                // 星星
+                const stars = lightReachedTarget ? calculateStars() : 0;
+                document.getElementById('star1').className = stars >= 1 ? 'earned' : 'empty';
+                document.getElementById('star2').className = stars >= 2 ? 'earned' : 'empty';
+                document.getElementById('star3').className = stars >= 3 ? 'earned' : 'empty';
+                if (stars > bestStars) bestStars = stars;
+            }
+
+            function updateToolButtons() {
+                document.getElementById('btnRotateFlashlight').classList.toggle('active-tool', currentTool ===
+                    'rotateFlashlight');
+                document.getElementById('btnAddMirror').classList.toggle('active-tool', currentTool === 'addMirror');
+                document.getElementById('btnRotateMirror').classList.toggle('active-tool', currentTool === 'rotateMirror');
+                document.getElementById('btnRemoveMirror').classList.toggle('active-tool', currentTool === 'removeMirror');
+
+                const hintBar = document.getElementById('hintBar');
+                if (currentTool === 'rotateFlashlight') {
+                    hintBar.innerHTML =
+                        '💡 <span class="highlight">拖动手电筒</span>调整光线方向 · 让光到达<span class="highlight">绿色终点</span>';
+                } else if (currentTool === 'addMirror') {
+                    hintBar.innerHTML =
+                        '💡 <span class="highlight">点击空白区域</span>添加镜子 · 最多' + MAX_MIRRORS + '面 · 当前' + mirrors.length +
+                        '面';
+                } else if (currentTool === 'rotateMirror') {
+                    hintBar.innerHTML = '💡 <span class="highlight">拖动镜子</span>旋转镜面方向 · 改变反射角度';
+                } else if (currentTool === 'removeMirror') {
+                    hintBar.innerHTML = '💡 <span class="highlight">点击镜子</span>将其移除';
+                }
+            }
+
+            function resetGame() {
+                flashlightAngle = -40;
+                mirrors = [];
+                bounceCount = 0;
+                lightReachedTarget = false;
+                lightPath = [];
+                lightEndPoint = null;
+                currentTool = 'rotateFlashlight';
+                updateToolButtons();
+                simulateLight();
+                updateUI();
+                drawAll();
+                document.getElementById('winModal').style.display = 'none';
+            }
+
+            function checkWin() {
+                if (lightReachedTarget) {
+                    const stars = calculateStars();
+                    if (stars > bestStars) bestStars = stars;
+                    document.getElementById('winStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+                    document.getElementById('winBounces').textContent = bounceCount;
+                    document.getElementById('winMirrors').textContent = mirrors.length;
+                    document.getElementById('winMessage').textContent =
+                        stars === 3 ? '完美通关！三颗星！' : stars === 2 ? '不错！两颗星！' : '通关！继续挑战更高星！';
+                    document.getElementById('winModal').style.display = 'flex';
+                }
+            }
+
+            // 事件处理
+            function getCanvasPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = W / rect.width;
+                const scaleY = H / rect.height;
+                return {
+                    x: (e.clientX - rect.left) * scaleX,
+                    y: (e.clientY - rect.top) * scaleY,
+                };
+            }
+
+            function findMirrorAt(pos) {
+                for (let i = mirrors.length - 1; i >= 0; i--) {
+                    const dist = Math.hypot(pos.x - mirrors[i].x, pos.y - mirrors[i].y);
+                    if (dist < 22) return i;
+                }
+                return -1;
+            }
+
+            function isNearFlashlight(pos) {
+                const fPos = getFlashlightPos();
+                return Math.hypot(pos.x - fPos.x, pos.y - fPos.y) < 25;
+            }
+
+            function isOnWall(pos) {
+                for (const wall of levelData.walls) {
+                    const wx1 = wall.x1 * GRID_SIZE;
+                    const wy1 = wall.y1 * GRID_SIZE;
+                    const wx2 = wall.x2 * GRID_SIZE;
+                    const wy2 = wall.y2 * GRID_SIZE;
+                    const dist = distToSegment(pos, { x: wx1, y: wy1 }, { x: wx2, y: wy2 });
+                    if (dist < 12) return true;
+                }
+                return false;
+            }
+
+            function distToSegment(p, a, b) {
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const lenSq = dx * dx + dy * dy;
+                if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+                let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                const projX = a.x + t * dx;
+                const projY = a.y + t * dy;
+                return Math.hypot(p.x - projX, p.y - projY);
+            }
+
+            canvas.addEventListener('mousedown', (e) => {
+                const pos = getCanvasPos(e);
+                dragging = true;
+                dragTarget = null;
+
+                if (currentTool === 'rotateFlashlight') {
+                    if (isNearFlashlight(pos)) {
+                        dragTarget = 'flashlight';
+                        const fPos = getFlashlightPos();
+                        dragStartAngle = flashlightAngle;
+                        dragStartMouseAngle = Math.atan2(pos.y - fPos.y, pos.x - fPos.x) * 180 / Math.PI;
+                    }
+                } else if (currentTool === 'rotateMirror') {
+                    const idx = findMirrorAt(pos);
+                    if (idx >= 0) {
+                        dragTarget = idx;
+                        dragStartAngle = mirrors[idx].angle;
+                        dragStartMouseAngle = Math.atan2(pos.y - mirrors[idx].y, pos.x - mirrors[idx].x) * 180 / Math.PI;
+                    }
+                } else if (currentTool === 'addMirror') {
+                    if (mirrors.length < MAX_MIRRORS && !isOnWall(pos) && !isNearFlashlight(pos) && findMirrorAt(pos) < 0) {
+                        const targetPos = getTargetPos();
+                        if (Math.hypot(pos.x - targetPos.x, pos.y - targetPos.y) > 18) {
+                            mirrors.push({ x: pos.x, y: pos.y, angle: 45 });
+                            simulateLight();
+                            updateUI();
+                            drawAll();
+                            checkWin();
+                        }
+                    }
+                } else if (currentTool === 'removeMirror') {
+                    const idx = findMirrorAt(pos);
+                    if (idx >= 0) {
+                        mirrors.splice(idx, 1);
+                        simulateLight();
+                        updateUI();
+                        drawAll();
+                    }
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!dragging) return;
+                const pos = getCanvasPos(e);
+
+                if (dragTarget === 'flashlight') {
+                    const fPos = getFlashlightPos();
+                    const mouseAngle = Math.atan2(pos.y - fPos.y, pos.x - fPos.x) * 180 / Math.PI;
+                    const delta = mouseAngle - dragStartMouseAngle;
+                    flashlightAngle = dragStartAngle + delta;
+                    simulateLight();
+                    updateUI();
+                    drawAll();
+                } else if (typeof dragTarget === 'number') {
+                    const m = mirrors[dragTarget];
+                    const mouseAngle = Math.atan2(pos.y - m.y, pos.x - m.x) * 180 / Math.PI;
+                    const delta = mouseAngle - dragStartMouseAngle;
+                    m.angle = dragStartAngle + delta;
+                    simulateLight();
+                    updateUI();
+                    drawAll();
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                if (dragging && lightReachedTarget) checkWin();
+                dragging = false;
+                dragTarget = null;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                dragging = false;
+                dragTarget = null;
+            });
+
+            // 触摸事件
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const pos = getCanvasPos(e.touches[0]);
+                dragging = true;
+                dragTarget = null;
+
+                if (currentTool === 'rotateFlashlight') {
+                    if (isNearFlashlight(pos)) {
+                        dragTarget = 'flashlight';
+                        const fPos = getFlashlightPos();
+                        dragStartAngle = flashlightAngle;
+                        dragStartMouseAngle = Math.atan2(pos.y - fPos.y, pos.x - fPos.x) * 180 / Math.PI;
+                    }
+                } else if (currentTool === 'rotateMirror') {
+                    const idx = findMirrorAt(pos);
+                    if (idx >= 0) {
+                        dragTarget = idx;
+                        dragStartAngle = mirrors[idx].angle;
+                        dragStartMouseAngle = Math.atan2(pos.y - mirrors[idx].y, pos.x - mirrors[idx].x) * 180 / Math.PI;
+                    }
+                } else if (currentTool === 'addMirror') {
+                    if (mirrors.length < MAX_MIRRORS && !isOnWall(pos) && !isNearFlashlight(pos) && findMirrorAt(pos) < 0) {
+                        const targetPos = getTargetPos();
+                        if (Math.hypot(pos.x - targetPos.x, pos.y - targetPos.y) > 18) {
+                            mirrors.push({ x: pos.x, y: pos.y, angle: 45 });
+                            simulateLight();
+                            updateUI();
+                            drawAll();
+                            checkWin();
+                        }
+                    }
+                } else if (currentTool === 'removeMirror') {
+                    const idx = findMirrorAt(pos);
+                    if (idx >= 0) {
+                        mirrors.splice(idx, 1);
+                        simulateLight();
+                        updateUI();
+                        drawAll();
+                    }
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (!dragging) return;
+                const pos = getCanvasPos(e.touches[0]);
+                if (dragTarget === 'flashlight') {
+                    const fPos = getFlashlightPos();
+                    const mouseAngle = Math.atan2(pos.y - fPos.y, pos.x - fPos.x) * 180 / Math.PI;
+                    flashlightAngle = dragStartAngle + (mouseAngle - dragStartMouseAngle);
+                    simulateLight();
+                    updateUI();
+                    drawAll();
+                } else if (typeof dragTarget === 'number') {
+                    const m = mirrors[dragTarget];
+                    const mouseAngle = Math.atan2(pos.y - m.y, pos.x - m.x) * 180 / Math.PI;
+                    m.angle = dragStartAngle + (mouseAngle - dragStartMouseAngle);
+                    simulateLight();
+                    updateUI();
+                    drawAll();
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', () => {
+                if (dragging && lightReachedTarget) checkWin();
+                dragging = false;
+                dragTarget = null;
+            });
+
+            // 按钮事件
+            document.getElementById('btnRotateFlashlight').addEventListener('click', () => {
+                currentTool = 'rotateFlashlight';
+                updateToolButtons();
+            });
+            document.getElementById('btnAddMirror').addEventListener('click', () => {
+                currentTool = 'addMirror';
+                updateToolButtons();
+            });
+            document.getElementById('btnRotateMirror').addEventListener('click', () => {
+                currentTool = 'rotateMirror';
+                updateToolButtons();
+            });
+            document.getElementById('btnRemoveMirror').addEventListener('click', () => {
+                currentTool = 'removeMirror';
+                updateToolButtons();
+            });
+            document.getElementById('btnReset').addEventListener('click', resetGame);
+            document.getElementById('btnWinRetry').addEventListener('click', resetGame);
+
+            // 初始
+            simulateLight();
+            updateUI();
+            updateToolButtons();
+            drawAll();
+
+            // 动画循环（用于脉冲效果）
+            function animationLoop() {
+                drawAll();
+                requestAnimationFrame(animationLoop);
+            }
+            animationLoop();
+        })();
+    </script>
+</body>
+</html>
